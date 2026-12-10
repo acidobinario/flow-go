@@ -36,7 +36,7 @@ func Example() {
 	})
 
 	// Server-to-server confirmation: where orders get marked as paid.
-	http.Handle("POST /flow/confirm", flow.ConfirmationHandler(client, func(ctx context.Context, p *flow.Payment) error {
+	http.Handle("POST /flow/confirm", flow.ConfirmationHandler(client, func(_ context.Context, p *flow.Payment) error {
 		if p.Status != flow.PaymentPaid {
 			return nil
 		}

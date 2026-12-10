@@ -17,7 +17,7 @@ func FuzzDecode(f *testing.F) {
 	} {
 		f.Add([]byte(seed))
 	}
-	f.Fuzz(func(t *testing.T, b []byte) {
+	f.Fuzz(func(_ *testing.T, b []byte) {
 		var p Payment
 		_ = json.Unmarshal(b, &p)
 		var page Page[Payment]
