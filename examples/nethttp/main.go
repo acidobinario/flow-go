@@ -46,5 +46,5 @@ func main() {
 		_, _ = w.Write([]byte(shop.ReturnMessage(p)))
 	})
 
-	log.Fatal(http.ListenAndServe(":8080", mux))
+	log.Fatal(http.ListenAndServe(shop.Addr(), mux))
 }

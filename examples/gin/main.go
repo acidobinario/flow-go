@@ -46,5 +46,5 @@ func main() {
 		c.String(http.StatusOK, shop.ReturnMessage(p))
 	})
 
-	log.Fatal(r.Run(":8080"))
+	log.Fatal(r.Run(shop.Addr()))
 }

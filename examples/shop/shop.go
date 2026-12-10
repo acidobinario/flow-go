@@ -33,6 +33,14 @@ func Client() *flow.Client {
 	return c
 }
 
+// Addr is the address to listen on: PORT, or 8080.
+func Addr() string {
+	if p := os.Getenv("PORT"); p != "" {
+		return ":" + p
+	}
+	return ":8080"
+}
+
 // orders maps each commerce order to its amount. A real shop uses its database.
 var orders sync.Map
 

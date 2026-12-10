@@ -193,6 +193,30 @@ if apiErr, ok := errors.AsType[*flow.APIError](err); ok {
 
 Flow responde 400 a los errores de API (parámetros malos, firma inválida) y 401 a los de negocio (token desconocido, orden duplicada). Si falta un parámetro obligatorio, el error sale antes de enviar el request. Los errores nunca incluyen la API key ni la firma, ni siquiera en los GET, donde viajan en la URL.
 
+## Usar con tu router
+
+`flow.ConfirmationHandler` y `flow.RefundCallbackHandler` son `http.Handler`, y `flow.TokenFromRequest` recibe un `*http.Request`, así que funcionan con cualquier router:
+
+| Router | Callback de Flow | Token en tu propio handler |
+|---|---|---|
+| `net/http` | `mux.Handle("POST /flow/confirmar", h)` | `flow.TokenFromRequest(r)` |
+| [chi](https://github.com/go-chi/chi) | `r.Method(http.MethodPost, "/flow/confirmar", h)` | `flow.TokenFromRequest(r)` |
+| [gorilla/mux](https://github.com/gorilla/mux) | `r.Handle("/flow/confirmar", h).Methods(http.MethodPost)` | `flow.TokenFromRequest(r)` |
+| [gin](https://github.com/gin-gonic/gin) | `r.POST("/flow/confirmar", gin.WrapH(h))` | `flow.TokenFromRequest(c.Request)` |
+| [echo](https://github.com/labstack/echo) | `e.POST("/flow/confirmar", echo.WrapHandler(h))` | `flow.TokenFromRequest(c.Request())` |
+| [fiber](https://github.com/gofiber/fiber) | `app.Post("/flow/confirmar", adaptor.HTTPHandler(h))` | usa `c.FormValue("token")` |
+
+Fiber no usa `net/http` sino fasthttp, por eso necesita el `adaptor` que trae el mismo fiber.
+
+En [`examples/`](examples) hay una tienda mínima por router (formulario de pago, confirmación y página de retorno) lista para correr contra el sandbox:
+
+```sh
+cd examples
+FLOW_API_KEY=… FLOW_SECRET_KEY=… BASE_URL=https://tu-tunel.example go run ./gin
+```
+
+`BASE_URL` es la URL pública por la que Flow llega a tu máquina, y `PORT` cambia el puerto (8080 por defecto). Los ejemplos son un módulo aparte: gin, chi y compañía no entran a las dependencias de la biblioteca.
+
 ## Probar tu integración
 
 - Usa `flow.WithSandbox()` con tus llaves de sandbox. Flow publica tarjetas de prueba en su [documentación](https://developers.flow.cl/docs/intro).
