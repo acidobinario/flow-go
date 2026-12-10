@@ -72,6 +72,39 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
+  examples:
+    name: Examples
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: examples # its own module, so the library keeps zero dependencies
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache-dependency-path: examples/go.sum
+      - name: Module is tidy and verified
+        run: |
+          go mod tidy -diff
+          go mod verify
+      - name: Formatted
+        run: test -z "$(gofmt -l .)" || { gofmt -d .; exit 1; }
+      - name: Vet
+        run: go vet ./...
+      - name: Build every example
+        run: go build ./...
+
   lint:
     name: Lint
     runs-on: ubuntu-latest
@@ -193,7 +226,7 @@ jobs:
   result:
     name: CI result
     if: always()
-    needs: [test, lint, fuzz, vulncheck, secrets]
+    needs: [test, examples, lint, fuzz, vulncheck, secrets]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -206,7 +239,7 @@ jobs:
             echo '| Check | Result |'
             echo '|---|---|'
             jq -r '
-              {test: "Tests, race detector, 100% coverage, go fix", lint: "golangci-lint (incl. gosec)",
+              {test: "Tests, race detector, 100% coverage, go fix", examples: "Examples build (net/http, chi, gorilla, gin, echo)", lint: "golangci-lint (incl. gosec)",
                fuzz: "Fuzzing", vulncheck: "govulncheck", secrets: "gitleaks (full history)"} as $label
               | to_entries[]
               | "| \($label[.key]) | \({success: "✅", skipped: "⏭️", cancelled: "🚫"}[.value.result] // "❌") \(.value.result) |"

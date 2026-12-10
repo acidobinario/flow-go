@@ -4,6 +4,13 @@ updates:
     directory: /
     schedule:
       interval: weekly
+  - package-ecosystem: gomod
+    directory: /examples # gin, chi, gorilla, echo: one weekly PR for all of them
+    schedule:
+      interval: weekly
+    groups:
+      examples:
+        patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
