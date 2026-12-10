@@ -59,7 +59,7 @@ func TestEnumsAcceptStrings(t *testing.T) {
 func TestPaymentStatusString(t *testing.T) {
 	for s, want := range map[PaymentStatus]string{
 		PaymentPending: "pending", PaymentPaid: "paid", PaymentRejected: "rejected",
-		PaymentCancelled: "cancelled", 9: "PaymentStatus(9)",
+		PaymentCanceled: "canceled", 9: "PaymentStatus(9)",
 	} {
 		if s.String() != want {
 			t.Errorf("%d: %q, want %q", int(s), s.String(), want)

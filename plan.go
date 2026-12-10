@@ -106,7 +106,7 @@ func (s *PlanService) Edit(ctx context.Context, req PlanRequest) (*Plan, error) 
 	return post[Plan](ctx, s.c, "/plans/edit", req)
 }
 
-// Delete deletes a plan. Its subscriptions are cancelled.
+// Delete deletes a plan. Its subscriptions are canceled.
 func (s *PlanService) Delete(ctx context.Context, planID string) (*Plan, error) {
 	return post[Plan](ctx, s.c, "/plans/delete", param{"planId", planID})
 }

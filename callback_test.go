@@ -11,7 +11,7 @@ import (
 )
 
 func postForm(body string) *http.Request {
-	r := httptest.NewRequest(http.MethodPost, "/flow/callback", strings.NewReader(body))
+	r := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/flow/callback", strings.NewReader(body))
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	return r
 }

@@ -16,10 +16,10 @@ type PaymentStatus int
 
 // Payment order states.
 const (
-	PaymentPending   PaymentStatus = 1 // pendiente de pago
-	PaymentPaid      PaymentStatus = 2 // pagada
-	PaymentRejected  PaymentStatus = 3 // rechazada
-	PaymentCancelled PaymentStatus = 4 // anulada
+	PaymentPending  PaymentStatus = 1 // pendiente de pago
+	PaymentPaid     PaymentStatus = 2 // pagada
+	PaymentRejected PaymentStatus = 3 // rechazada
+	PaymentCanceled PaymentStatus = 4 // anulada
 )
 
 // String returns the status in English, such as "paid".
@@ -31,8 +31,8 @@ func (s PaymentStatus) String() string {
 		return "paid"
 	case PaymentRejected:
 		return "rejected"
-	case PaymentCancelled:
-		return "cancelled"
+	case PaymentCanceled:
+		return "canceled"
 	}
 	return "PaymentStatus(" + strconv.Itoa(int(s)) + ")"
 }

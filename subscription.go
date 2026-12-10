@@ -14,10 +14,10 @@ type SubscriptionStatus int
 
 // Subscription states.
 const (
-	SubscriptionInactive  SubscriptionStatus = 0 // not started yet
-	SubscriptionActive    SubscriptionStatus = 1
-	SubscriptionTrial     SubscriptionStatus = 2
-	SubscriptionCancelled SubscriptionStatus = 4
+	SubscriptionInactive SubscriptionStatus = 0 // not started yet
+	SubscriptionActive   SubscriptionStatus = 1
+	SubscriptionTrial    SubscriptionStatus = 2
+	SubscriptionCanceled SubscriptionStatus = 4
 )
 
 // UnmarshalJSON accepts the status as a number or a numeric string.
@@ -260,7 +260,7 @@ func (s *SubscriptionService) ChangePlanPreview(ctx context.Context, req ChangeP
 }
 
 // ChangePlanCancel cancels a scheduled plan change. It reports whether
-// Flow cancelled it.
+// Flow canceled it.
 func (s *SubscriptionService) ChangePlanCancel(ctx context.Context, subscriptionID string) (bool, error) {
 	res, err := post[struct {
 		Success bool `json:"success"`

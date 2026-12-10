@@ -6,7 +6,7 @@ import (
 )
 
 // The payloads below are the response samples of Flow's API reference,
-// including their quirks (numbers sent as strings, misspelt fields).
+// including their quirks (numbers sent as strings, misspelled fields).
 
 func decode[T any](t *testing.T, body string) T {
 	t.Helper()
@@ -38,7 +38,7 @@ func TestDecodePayment(t *testing.T) {
 }
 
 func TestDecodeRefund(t *testing.T) {
-	r := decode[Refund](t, `{"token":"C93B4FAD6D63ED9A3F25D21E5D6DD0105FA8CAAQ","flowRefundOrder":"122767",
+	r := decode[Refund](t, `{"token":"refund-token","flowRefundOrder":"122767",
 		"date":"2017-07-21 12:33:15","status":"created","amount":"12000.00","fee":"240.00"}`)
 	if r.FlowRefundOrder != "122767" || r.Status != RefundCreated || r.Amount != 12000 || r.Fee != 240 {
 		t.Errorf("%+v", r)

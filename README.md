@@ -99,7 +99,7 @@ mux.HandleFunc("POST /flow/return", func(w http.ResponseWriter, r *http.Request)
 	switch p.Status {
 	case flow.PaymentPaid:                            // thank you
 	case flow.PaymentPending:                         // cash and other slow methods
-	case flow.PaymentRejected, flow.PaymentCancelled: // let them retry
+	case flow.PaymentRejected, flow.PaymentCanceled: // let them retry
 	}
 })
 ```

@@ -5,8 +5,8 @@ import (
 	"time"
 )
 
-// InvoiceService covers Flow's invoices ("importes"): what a subscription
-// bills each period.
+// InvoiceService covers Flow's invoices: what a subscription bills each
+// period.
 type InvoiceService struct{ c *Client }
 
 // InvoiceStatus is the state of an invoice.
@@ -14,9 +14,9 @@ type InvoiceStatus int
 
 // Invoice states.
 const (
-	InvoiceUnpaid    InvoiceStatus = 0
-	InvoicePaid      InvoiceStatus = 1
-	InvoiceCancelled InvoiceStatus = 2
+	InvoiceUnpaid   InvoiceStatus = 0
+	InvoicePaid     InvoiceStatus = 1
+	InvoiceCanceled InvoiceStatus = 2
 )
 
 // UnmarshalJSON accepts the status as a number or a numeric string.
