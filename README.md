@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo.png" alt="The Go gopher peeking over the word flow" width="280">
+</p>
+
 # flow-go
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/acidobinario/flow-go.svg)](https://pkg.go.dev/github.com/acidobinario/flow-go)
@@ -219,3 +223,6 @@ See [SECURITY.md](SECURITY.md) to report a vulnerability.
 ## License
 
 [MIT](LICENSE)
+
+The Go gopher was designed by [Renée French](https://reneefrench.blogspot.com/) and is
+licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
