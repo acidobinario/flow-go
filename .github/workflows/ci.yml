@@ -5,116 +5,211 @@ on:
     branches: [main]
   pull_request:
   schedule:
-    - cron: "17 6 * * 1" # weekly: new vulnerabilities and toolchain releases
+    - cron: "17 6 * * 1" # weekly: new vulnerabilities, toolchain releases, longer fuzzing
 
 permissions: {}
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # every push to main finishes
+
+defaults:
+  run:
+    shell: bash # adds -o pipefail, so `| tee` keeps the exit code
 
 jobs:
   test:
-    name: Test (Go ${{ matrix.go }})
+    name: Test · Go ${{ matrix.go }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     strategy:
       fail-fast: false
       matrix:
-        go: ["1.26.x", "1.27.x"] # every Go release still supported upstream
+        go: [oldstable, stable] # both Go releases supported upstream; go.mod's floor is oldstable
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ matrix.go }}
           check-latest: true
+          cache-dependency-path: go.mod # no go.sum: the module has no dependencies
       - name: Module is tidy and verified
         run: |
           go mod tidy -diff
           go mod verify
-      - run: go vet ./...
+      - name: Vet
+        run: go vet ./...
       - name: Test (race detector, shuffled)
-        run: go test -race -shuffle=on -covermode=atomic -coverprofile=coverage.out ./...
-      - name: Coverage must stay at 100%
+        run: go test -race -shuffle=on -covermode=atomic -coverprofile=coverage.out ./... | tee test.log
+      - name: Coverage is 100%
+        if: matrix.go == 'stable'
         run: |
-          total=$(go tool cover -func=coverage.out | awk '/^total:/ { sub("%", "", $3); print $3 }')
-          echo "coverage: ${total}%"
-          awk -v t="$total" 'BEGIN { exit (t < 100) }' || { go tool cover -func=coverage.out | grep -v '100.0%'; exit 1; }
-      - name: No modernization left behind
-        run: test -z "$(go fix -diff ./...)" || { go fix -diff ./...; exit 1; }
+          go tool cover -func=coverage.out | grep -v '100.0%$' > uncovered.txt || true
+          test ! -s uncovered.txt
+      - name: Code is modernized (go fix)
+        if: matrix.go == 'stable'
+        run: go fix -diff ./... | tee fix.diff && test ! -s fix.diff
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Tests on $(go version | cut -d' ' -f3)"
+            echo '```'; cat test.log; echo '```'
+            if [ -s uncovered.txt ]; then
+              echo '#### Not covered'; echo '```'; cat uncovered.txt; echo '```'
+            fi
+            if [ -s fix.diff ]; then
+              echo '#### `go fix` suggests'; echo '```diff'; cat fix.diff; echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
   lint:
+    name: Lint
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: stable
-      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+          cache: false # golangci-lint-action keeps its own cache
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
           version: v2.16.0
 
   fuzz:
+    name: Fuzz · ${{ matrix.target }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [FuzzDecode, FuzzSign]
+    env:
+      FUZZTIME: ${{ github.event_name == 'schedule' && '5m' || '30s' }}
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: stable
-      - run: go test -run='^$' -fuzz='^FuzzDecode$' -fuzztime=60s .
-      - run: go test -run='^$' -fuzz='^FuzzSign$' -fuzztime=30s .
-      - name: Keep a crashing input
+          cache-dependency-path: go.mod
+      - name: Fuzz for ${{ env.FUZZTIME }}
+        run: go test -run='^$' -fuzz='^${{ matrix.target }}$' -fuzztime="$FUZZTIME" . | tee fuzz.log
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### ${{ matrix.target }} (${FUZZTIME})"
+            echo '```'; { grep -E 'execs:|FAIL|Failing input|panic' fuzz.log || true; } | tail -n 5; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the crashing input
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: fuzz-corpus
+          name: crasher-${{ matrix.target }}
           path: testdata/fuzz
 
   vulncheck:
+    name: Vulnerabilities
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
-      - uses: golang/govulncheck-action@032d45514ae346b1db93c04b0c90b841c370344f # v1.1.0
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          go-version-input: stable
-          check-latest: true
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          check-latest: true # the standard library's own fixes count
+          cache-dependency-path: go.mod
+      # Pinned by version and verified by the Go checksum database. Dependabot
+      # does not see this line: bump it by hand.
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./... | tee vuln.log
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### govulncheck on $(go version | cut -d' ' -f3)"
+            echo '```'; cat vuln.log; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
   secrets:
+    name: Secrets
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out (full history)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # scan every commit, not just the last one
           persist-credentials: false
-      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+      - name: gitleaks # writes its own job summary
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # One check that sums up the rest: the one to require in branch protection.
+  result:
+    name: CI result
+    if: always()
+    needs: [test, lint, fuzz, vulncheck, secrets]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Summary
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          {
+            echo '### CI result'
+            echo '| Check | Result |'
+            echo '|---|---|'
+            jq -r '
+              {test: "Tests, race detector, 100% coverage, go fix", lint: "golangci-lint (incl. gosec)",
+               fuzz: "Fuzzing", vulncheck: "govulncheck", secrets: "gitleaks (full history)"} as $label
+              | to_entries[]
+              | "| \($label[.key]) | \({success: "✅", skipped: "⏭️", cancelled: "🚫"}[.value.result] // "❌") \(.value.result) |"
+            ' <<<"$NEEDS"
+          } >> "$GITHUB_STEP_SUMMARY"
+          jq -e 'all(.[]; .result == "success")' <<<"$NEEDS" > /dev/null
